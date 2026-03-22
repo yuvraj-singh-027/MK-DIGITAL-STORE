@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KESHAV KIRANA - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    
+    <!-- App Config & Service -->
+    <script src="firebase-config.js"></script>
+    <script src="firebase-service.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e293b',
+                        gold: '#d4af37',
+                        background: '#f8fafc',
+                    },
+                    fontFamily: {
+                        serif: ['Lora', 'serif'],
+                        sans: ['Montserrat', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Montserrat', sans-serif; background-color: #f8fafc; }
+        .font-serif { font-family: 'Lora', serif; }
+        .data-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; padding: 1.5rem 1rem; border-bottom: 1px solid #f1f5f9; }
+        .data-table td { padding: 1.5rem 1rem; border-bottom: 1px solid #f8fafc; font-size: 12px; }
+        .status-pill { padding: 2px 8px; border-radius: 99px; font-size: 9px; font-weight: bold; text-transform: uppercase; }
+    </style>
+</head>
+<body class="text-primary min-h-screen flex flex-col">
+    <!-- Navbar -->
+    <nav class="bg-primary text-white sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 lg:px-12">
+            <div class="flex justify-between h-20 items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gold flex items-center justify-center rounded-sm">
+                        <span class="text-primary font-serif text-xl font-bold">A</span>
+                    </div>
+                    <span class="text-xl font-serif font-bold tracking-widest uppercase text-white">Admin Panel</span>
+                </div>
+                <div class="flex items-center gap-8">
+                    <a href="index.html" class="text-[10px] font-bold tracking-[0.2em] uppercase text-slate-300 hover:text-gold transition-all">View Store</a>
+                    <button onclick="clearDatabase()" class="text-[10px] font-bold tracking-[0.2em] uppercase text-red-400 hover:text-red-300 transition-all">Reset Database</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-6 py-16 w-full flex-1">
+        <div class="flex justify-between items-end mb-12">
+            <div>
+                <h1 class="text-4xl font-serif italic mb-2">User Database</h1>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em]" id="user-count">0 Registered Users</p>
+            </div>
+            <div class="flex gap-4">
+                <input type="text" id="admin-search" placeholder="Search by name or email..." class="bg-white border border-slate-100 rounded-sm px-6 py-3 text-[11px] font-bold tracking-widest uppercase focus:outline-none focus:border-gold transition-all w-64">
+            </div>
+        </div>
+
+        <!-- Users Table -->
+        <div class="bg-white border border-slate-100 rounded-sm overflow-hidden shadow-sm">
+            <table class="w-full text-left data-table">
+                <thead>
+                    <tr>
+                        <th>User ID</th>
+                        <th>Profile</th>
+                        <th>Address</th>
+                        <th>Order History</th>
+                        <th>Payment Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="user-table-body">
+                    <!-- Data injected here -->
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- Details Modal (Hidden) -->
+    <div id="details-modal" class="fixed inset-0 bg-primary/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-4xl max-h-[80vh] overflow-y-auto p-12 relative rounded-sm">
+            <button onclick="closeModal()" class="absolute top-8 right-8 text-slate-300 hover:text-primary transition-colors">
+                <i class="fa-solid fa-xmark text-2xl"></i>
+            </button>
+            <div id="modal-content">
+                <!-- Details injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allUsers = [];
+
+        async function initAdmin() {
+            allUsers = await window.FirebaseService.getAllUsers();
+            renderUserTable(allUsers);
+        }
+
+        function renderUserTable(users) {
+            const tbody = document.getElementById('user-table-body');
+            document.getElementById('user-count').innerText = `${users.length} Registered Users`;
+
+            if (users.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-20 text-slate-300 italic font-serif">No user data found</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = users.map(user => `
+                <tr>
+                    <td class="font-mono text-[10px] text-slate-400">${user.id || 'N/A'}</td>
+                    <td>
+                        <div class="font-bold text-primary">${user.name}</div>
+                        <div class="text-[10px] text-slate-400">${user.email}</div>
+                    </td>
+                    <td class="max-w-[200px] truncate italic font-serif text-slate-500">${user.address || 'No address saved'}</td>
+                    <td>
+                        <span class="status-pill bg-slate-100 text-slate-600">${user.orders ? user.orders.length : 0} Orders</span>
+                    </td>
+                    <td>
+                        <span class="status-pill ${user.payments && user.payments.length > 0 ? 'bg-green-50 text-green-600' : 'bg-orange-50 text-orange-600'}">
+                            ${user.payments && user.payments.length > 0 ? 'Verified' : 'Pending'}
+                        </span>
+                    </td>
+                    <td>
+                        <button onclick="viewDetails('${user.email}')" class="text-[10px] font-bold uppercase tracking-widest text-gold hover:text-primary transition-colors">View All Data</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function viewDetails(email) {
+            const user = allUsers.find(u => u.email === email);
+            const modal = document.getElementById('details-modal');
+            const content = document.getElementById('modal-content');
+
+            content.innerHTML = `
+                <div class="space-y-12">
+                    <div class="grid grid-cols-2 gap-12">
+                        <div>
+                            <h3 class="text-xs font-bold tracking-widest uppercase text-slate-400 mb-6 pb-2 border-b border-slate-50">Profile Information</h3>
+                            <div class="space-y-4">
+                                <p><span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">ID:</span> <span class="font-mono ml-2">${user.id}</span></p>
+                                <p><span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Name:</span> <span class="font-serif italic ml-2 text-lg">${user.name}</span></p>
+                                <p><span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Email:</span> <span class="ml-2">${user.email}</span></p>
+                                <p><span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Address:</span> <span class="italic font-serif ml-2 block mt-2 text-slate-500">${user.address || 'N/A'}</span></p>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-xs font-bold tracking-widest uppercase text-slate-400 mb-6 pb-2 border-b border-slate-50">Financial Overview</h3>
+                            <div class="space-y-4">
+                                <p><span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Total Spent:</span> <span class="font-serif italic ml-2 text-2xl text-primary">₹${(user.payments || []).reduce((sum, p) => sum + p.amount, 0).toFixed(2)}</span></p>
+                                <p><span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Payment Count:</span> <span class="ml-2">${(user.payments || []).length}</span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xs font-bold tracking-widest uppercase text-slate-400 mb-6 pb-2 border-b border-slate-50">Order History</h3>
+                        <div class="space-y-6">
+                            ${(user.orders || []).map(order => `
+                                <div class="bg-slate-50 p-6 rounded-sm">
+                                    <div class="flex justify-between items-center mb-4">
+                                        <span class="font-mono text-[10px] text-slate-400">${order.id}</span>
+                                        <span class="text-[10px] font-bold uppercase tracking-widest">${order.date}</span>
+                                    </div>
+                                    <div class="space-y-2">
+                                        ${order.items.map(item => `
+                                            <div class="flex justify-between text-xs">
+                                                <span class="italic font-serif">${item.name} x ${item.quantity}</span>
+                                                <span>₹${(item.price * item.quantity).toFixed(2)}</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                    <div class="mt-4 pt-4 border-t border-slate-200 flex justify-between font-bold">
+                                        <span class="text-[10px] uppercase tracking-widest">Total Amount</span>
+                                        <span class="font-serif italic">₹${order.total.toFixed(2)}</span>
+                                    </div>
+                                </div>
+                            `).join('') || '<p class="text-slate-300 italic font-serif">No order records</p>'}
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xs font-bold tracking-widest uppercase text-slate-400 mb-6 pb-2 border-b border-slate-50">Payment History</h3>
+                        <div class="overflow-hidden border border-slate-100 rounded-sm">
+                            <table class="w-full text-left data-table">
+                                <thead class="bg-slate-50">
+                                    <tr>
+                                        <th>Trans ID</th>
+                                        <th>Amount</th>
+                                        <th>Method</th>
+                                        <th>Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${(user.payments || []).map(p => `
+                                        <tr>
+                                            <td class="font-mono text-[10px]">${p.id}</td>
+                                            <td class="font-serif italic">₹${p.amount.toFixed(2)}</td>
+                                            <td class="uppercase text-[9px] font-bold tracking-widest">${p.method}</td>
+                                            <td class="text-slate-400">${p.date}</td>
+                                        </tr>
+                                    `).join('') || '<tr><td colspan="4" class="text-center py-8 text-slate-300 italic font-serif">No payment records</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('details-modal').classList.add('hidden');
+        }
+
+        function clearDatabase() {
+            if (confirm('Are you sure you want to clear the entire user database? This cannot be undone.')) {
+                localStorage.removeItem('registeredUsers');
+                localStorage.removeItem('currentUser');
+                localStorage.removeItem('isLoggedIn');
+                location.reload();
+            }
+        }
+
+        // Search logic
+        document.getElementById('admin-search').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allUsers.filter(u => 
+                u.name.toLowerCase().includes(term) || 
+                u.email.toLowerCase().includes(term) ||
+                (u.id && u.id.toLowerCase().includes(term))
+            );
+            renderUserTable(filtered);
+        });
+
+        // Init
+        initAdmin();
+    </script>
+</body>
+</html>
